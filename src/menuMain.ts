@@ -40,6 +40,7 @@ interface AppSettings {
   liveHidePet?: boolean;
   renderMode?: '2d' | '3d';
   collarColor?: 'none' | 'red' | 'blue' | 'pink' | 'green';
+  deskTheme?: import('./keyboard3d').DeskTheme;
   headphoneMode?: 'auto' | 'on' | 'off';
   fpsCap?: number;
   language?: string;
@@ -406,6 +407,11 @@ function syncUI(): void {
     btn.classList.toggle('active', isActive);
     btn.setAttribute('aria-checked', isActive ? 'true' : 'false');
   });
+  const theme = settings.deskTheme;
+  let deskPreset = 'classic';
+  if (theme?.caseColor === '#f6c9d8') deskPreset = 'sakura';
+  else if (theme?.caseColor === '#f2f2f0') deskPreset = 'snow';
+  document.querySelectorAll<HTMLButtonElement>('[data-desktheme]').forEach((btn) => btn.classList.toggle('active', btn.dataset.desktheme === deskPreset));
 
   const isDafeiyu = settings.catBreed === 'dafeiyu';
   const styleCardEl = document.getElementById('style-card');
@@ -419,6 +425,10 @@ function syncUI(): void {
   const collarRowEl = document.getElementById('collar-row');
   if (collarRowEl) {
     collarRowEl.classList.toggle('hidden', renderMode === '2d' || isDafeiyu);
+  }
+  const deskThemeRowEl = document.getElementById('desk-theme-row');
+  if (deskThemeRowEl) {
+    deskThemeRowEl.classList.toggle('hidden', renderMode === '2d' || isDafeiyu);
   }
 
   const headphoneMode =
@@ -625,7 +635,7 @@ async function bootstrap(): Promise<void> {
     }
 
     const target = (e.target as HTMLElement).closest<HTMLElement>(
-      '[data-action], [data-breed], [data-rendermode], [data-collar], [data-headphonemode], [data-kblayout], [data-kborient], [data-tailmode], [data-fpscap], [data-livechroma]',
+      '[data-action], [data-breed], [data-rendermode], [data-collar], [data-desktheme], [data-headphonemode], [data-kblayout], [data-kborient], [data-tailmode], [data-fpscap], [data-livechroma]',
     );
     if (!target) return;
 
@@ -664,6 +674,15 @@ async function bootstrap(): Promise<void> {
       ) {
         void applySettingsPatch({ collarColor: collarAttr });
         return;
+      }
+
+      const deskThemeAttr = target.dataset.desktheme;
+      if (deskThemeAttr === 'classic') { void applySettingsPatch({ deskTheme: undefined }); return; }
+      if (deskThemeAttr === 'sakura') {
+        void applySettingsPatch({ deskTheme: { caseColor: '#f6c9d8', bezelColor: '#fbdbe6', plateColor: '#eab4c8', keycapColor: '#ffe4ee', modKeyColor: '#fbd0df', accentKeyColor: '#ff8fb8', legendColor: '#b0577a', accentLegendColor: '#ffffff', mouseBodyColor: '#f5f5f3', mouseTopColor: '#1e1f22', mouseWheelColor: '#2a2b2f' } }); return;
+      }
+      if (deskThemeAttr === 'snow') {
+        void applySettingsPatch({ deskTheme: { caseColor: '#f2f2f0', bezelColor: '#e4e4e0', plateColor: '#d8d8d4', keycapColor: '#ffffff', modKeyColor: '#eeeeea', accentKeyColor: '#9ec9ff', legendColor: '#3a3d46' } }); return;
       }
 
       const kbLayoutAttr = target.dataset.kblayout;

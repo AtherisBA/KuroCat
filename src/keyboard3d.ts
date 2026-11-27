@@ -7,6 +7,21 @@ import {
 } from './keyboardLayout';
 import type { KeyboardOrientation } from './catEngine';
 
+export interface DeskTheme {
+  caseColor?: string; bezelColor?: string; plateColor?: string; keycapColor?: string;
+  modKeyColor?: string; accentKeyColor?: string; legendColor?: string; accentLegendColor?: string;
+  mouseBodyColor?: string; mouseTopColor?: string; mouseWheelColor?: string;
+}
+
+export const DEFAULT_DESK_THEME: Required<DeskTheme> = {
+  caseColor: '#202229', bezelColor: '#2c2f38', plateColor: '#181a20',
+  keycapColor: '#f9f8f3', modKeyColor: '#e6e4db', accentKeyColor: '#f59b2e',
+  legendColor: '#2b2d34', accentLegendColor: '#ffffff', mouseBodyColor: '#cbc8be',
+  mouseTopColor: '#f7f7f2', mouseWheelColor: '#555966',
+};
+
+function darker(hex: string): string { return `#${new THREE.Color(hex).multiplyScalar(0.85).getHexString()}`; }
+
 export class Spring1D {
   public x: number;
   public v = 0;
@@ -287,8 +302,9 @@ function getKeycapAtlas(
   layoutId: KeyboardLayoutId,
   keys: readonly KeySpec[],
   rotated180: boolean,
+  theme: Required<DeskTheme>,
 ): KeyAtlasData {
-  const cacheKey = `${layoutId}|${rotated180 ? 1 : 0}`;
+  const cacheKey = `${layoutId}|${rotated180 ? 1 : 0}|${Object.values(theme).join('')}`;
   const cached = keyAtlasCache.get(cacheKey);
   if (cached) return cached;
 
@@ -328,7 +344,7 @@ function getKeycapAtlas(
   c.width = atlasW;
   c.height = atlasH;
   const g = c.getContext('2d')!;
-  g.fillStyle = '#f9f8f3';
+  g.fillStyle = theme.keycapColor;
   g.fillRect(0, 0, atlasW, atlasH);
 
   const rects = new Map<string, [number, number, number, number]>();
@@ -343,7 +359,7 @@ function getKeycapAtlas(
     const oy = row * CELL;
 
     g.fillStyle =
-      item.accent === 'orange' ? '#f59b2e' : item.accent === 'mod' ? '#e6e4db' : '#f9f8f3';
+      item.accent === 'orange' ? theme.accentKeyColor : item.accent === 'mod' ? theme.modKeyColor : theme.keycapColor;
     g.fillRect(ox, oy, CELL, CELL);
 
     // Sculpted concave PBT keycap sheen
@@ -360,7 +376,7 @@ function getKeycapAtlas(
       const len = item.label.length;
       const fontSize = len >= 4 ? 22 : len === 3 ? 26 : len === 2 ? 32 : 39;
       g.font = `700 ${fontSize}px "Segoe UI", system-ui, sans-serif`;
-      g.fillStyle = item.accent === 'orange' ? '#ffffff' : '#2b2d34';
+      g.fillStyle = item.accent === 'orange' ? theme.accentLegendColor : theme.legendColor;
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       g.fillText(item.label, 0, 1.5);
@@ -380,7 +396,7 @@ function getKeycapAtlas(
   }
   if (orangeOnly.length > 0) {
     const orangeRow = totalRows - 1;
-    g.fillStyle = '#f59b2e';
+    g.fillStyle = theme.accentKeyColor;
     g.fillRect(0, orangeRow * CELL, atlasW, CELL);
     for (let i = 0; i < orangeOnly.length; i++) {
       paintTile(orangeOnly[i], i % cols, orangeRow);
@@ -547,6 +563,8 @@ export class KeyboardAndMouse3D {
   private readonly sideColorBase = new THREE.Color('#dad7cd');
   private readonly sideColorMod = new THREE.Color('#c4c0b4');
   private readonly sideColorOrange = new THREE.Color('#c4741a');
+  private deskTheme: Required<DeskTheme> = { ...DEFAULT_DESK_THEME };
+  private mouseDomeGeometry: THREE.BufferGeometry | null = null;
   private readonly whiteColor = new THREE.Color('#ffffff');
 
   private keys = new Map<string, KeyEntry3D>();
@@ -644,6 +662,7 @@ export class KeyboardAndMouse3D {
       colors.push(c.r, c.g, c.b);
     }
     domeGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    this.mouseDomeGeometry = domeGeo;
 
     const mouseShadow = new THREE.Mesh(
       new THREE.PlaneGeometry(MW * 3.1, ML * 2.8),
@@ -795,8 +814,36 @@ export class KeyboardAndMouse3D {
   public setStyle(style: '3d' | '2d'): void {
     const is3D = style === '3d';
     this.mouseBodyMat.vertexColors = is3D;
-    this.mouseBodyMat.color.set(is3D ? '#ffffff' : '#f4f4f0');
+    this.mouseBodyMat.color.set(is3D ? '#ffffff' : (this.deskTheme.mouseBodyColor === DEFAULT_DESK_THEME.mouseBodyColor ? '#f4f4f0' : this.deskTheme.mouseBodyColor));
     this.mouseBodyMat.needsUpdate = true;
+  }
+
+  public setDeskTheme(theme: DeskTheme | undefined): void {
+    const valid = (value: string | undefined, fallback: string) => value && /^#[0-9a-fA-F]{6}$/.test(value) ? value.toLowerCase() : fallback;
+    const next: Required<DeskTheme> = { ...DEFAULT_DESK_THEME };
+    for (const key of Object.keys(next) as Array<keyof DeskTheme>) next[key] = valid(theme?.[key], DEFAULT_DESK_THEME[key]);
+    if (Object.keys(next).every((key) => next[key as keyof DeskTheme] === this.deskTheme[key as keyof DeskTheme])) return;
+    this.deskTheme = next;
+    this.sideColorBase.set(next.keycapColor === DEFAULT_DESK_THEME.keycapColor ? '#dad7cd' : darker(next.keycapColor));
+    this.sideColorMod.set(next.modKeyColor === DEFAULT_DESK_THEME.modKeyColor ? '#c4c0b4' : darker(next.modKeyColor));
+    this.sideColorOrange.set(next.accentKeyColor === DEFAULT_DESK_THEME.accentKeyColor ? '#c4741a' : darker(next.accentKeyColor));
+    if (this.mouseDomeGeometry) {
+      const p = this.mouseDomeGeometry.attributes.position;
+      const colors = this.mouseDomeGeometry.attributes.color as THREE.BufferAttribute;
+      const top = new THREE.Color(next.mouseTopColor), side = new THREE.Color(next.mouseBodyColor), c = new THREE.Color();
+      for (let i = 0; i < p.count; i++) {
+        // Undo the construction-time squash (y * (1 - 0.12 * z)) so the gradient matches the original dome.
+        const y0 = p.getY(i) / (1 - 0.12 * p.getZ(i));
+        c.copy(side).lerp(top, smoothstep(0.08, 0.76, y0));
+        colors.setXYZ(i, c.r, c.g, c.b);
+      }
+      colors.needsUpdate = true;
+    }
+    this.mouseBodyMat.color.set(this.mouseBodyMat.vertexColors ? '#ffffff' : (next.mouseBodyColor === DEFAULT_DESK_THEME.mouseBodyColor ? '#f4f4f0' : next.mouseBodyColor));
+    this.wheelMat.color.set(next.mouseWheelColor);
+    const layout = this.layoutId;
+    this.layoutId = '' as KeyboardLayoutId;
+    this.rebuildBoard(layout, this.orientation);
   }
 
   public rebuildBoard(layoutId: KeyboardLayoutId, orientation: KeyboardOrientation): void {
@@ -852,9 +899,9 @@ export class KeyboardAndMouse3D {
     const bezelGeo = makeRoundedSlabGeo(W - 0.014, D - 0.014, 0.014, 0.060, this.boardH - 0.008);
     const plateGeo = makeRoundedSlabGeo(W - 0.062, D - 0.062, 0.008, 0.044, this.boardH + 0.004);
     const chassisGeo = mergeStaticGeometries([
-      { geo: baseGeo, color: '#202229' },
-      { geo: bezelGeo, color: '#2c2f38' },
-      { geo: plateGeo, color: '#181a20' },
+      { geo: baseGeo, color: this.deskTheme.caseColor },
+      { geo: bezelGeo, color: this.deskTheme.bezelColor },
+      { geo: plateGeo, color: this.deskTheme.plateColor },
     ]);
     baseGeo.dispose();
     bezelGeo.dispose();
@@ -865,7 +912,7 @@ export class KeyboardAndMouse3D {
 
     // Single Texture Atlas + 2 InstancedMeshes for ALL 67 or 108 keycaps (2 draw calls total!)
     const keyCount = layout.keys.length;
-    const atlas = getKeycapAtlas(layoutId, layout.keys, isCatFacing);
+    const atlas = getKeycapAtlas(layoutId, layout.keys, isCatFacing, this.deskTheme);
 
     const sideInst = new THREE.InstancedMesh(this.capSideGeo, this.capSideMat, keyCount);
     sideInst.frustumCulled = false;
@@ -1120,7 +1167,7 @@ export class KeyboardAndMouse3D {
     if (leftBtn) leftBtn.visible = this.leftPress > 0.005;
     if (rightBtn) rightBtn.visible = this.rightPress > 0.005;
 
-    this.wheelMat.color.set('#555966').lerp(this.hitColor, this.wheelGlow);
+    this.wheelMat.color.set(this.deskTheme.mouseWheelColor).lerp(this.hitColor, this.wheelGlow);
 
     const anyPress = Math.max(this.leftPress, this.rightPress);
     this.mouseShape.scale.set(1 + 0.03 * anyPress, 1 - 0.10 * anyPress, 1);

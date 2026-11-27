@@ -753,6 +753,19 @@ fn tool_definitions() -> Value {
                     "catBreed": { "type": "string" },
                     "renderMode": { "type": "string", "enum": ["2d", "3d"], "description": "Visual engine mode: '2d' or '3d'." },
                     "collarColor": { "type": "string", "enum": ["none", "red", "blue", "pink", "green"], "description": "Optional 3D collar & gold bell color." },
+                    "deskTheme": { "type": "object", "properties": {
+                        "caseColor": { "type": "string", "description": "hex #rrggbb" },
+                        "bezelColor": { "type": "string", "description": "hex #rrggbb" },
+                        "plateColor": { "type": "string", "description": "hex #rrggbb" },
+                        "keycapColor": { "type": "string", "description": "hex #rrggbb" },
+                        "modKeyColor": { "type": "string", "description": "hex #rrggbb" },
+                        "accentKeyColor": { "type": "string", "description": "hex #rrggbb" },
+                        "legendColor": { "type": "string", "description": "hex #rrggbb" },
+                        "accentLegendColor": { "type": "string", "description": "hex #rrggbb" },
+                        "mouseBodyColor": { "type": "string", "description": "hex #rrggbb" },
+                        "mouseTopColor": { "type": "string", "description": "hex #rrggbb" },
+                        "mouseWheelColor": { "type": "string", "description": "hex #rrggbb" }
+                    }, "description": "Optional keyboard and mouse colors." },
                     "headphoneMode": { "type": "string", "enum": ["auto", "on", "off"], "description": "Gaming headset mode." },
                     "scale": { "type": "number", "minimum": 0.2, "maximum": 1.5 },
                     "opacity": { "type": "number", "minimum": 0.2, "maximum": 1.0, "description": "Desktop pet overall opacity from 0.2 (20%) to 1.0 (100%, default)." },
@@ -1000,6 +1013,21 @@ fn execute_tool(
             }
             if let Some(cc) = args.get("collarColor").and_then(|v| v.as_str()) {
                 s.collar_color = crate::config::normalize_collar_color(cc);
+            }
+            if let Some(theme) = args.get("deskTheme").and_then(|v| v.as_object()) {
+                let current = s.desk_theme.get_or_insert_with(Default::default);
+                macro_rules! merge_theme { ($json:literal, $field:ident) => {
+                    if let Some(value) = theme.get($json).and_then(|v| v.as_str()) {
+                        current.$field = if value.trim().is_empty() { None } else { Some(value.to_string()) };
+                    }
+                }; }
+                merge_theme!("caseColor", case_color); merge_theme!("bezelColor", bezel_color);
+                merge_theme!("plateColor", plate_color); merge_theme!("keycapColor", keycap_color);
+                merge_theme!("modKeyColor", mod_key_color); merge_theme!("accentKeyColor", accent_key_color);
+                merge_theme!("legendColor", legend_color); merge_theme!("accentLegendColor", accent_legend_color);
+                merge_theme!("mouseBodyColor", mouse_body_color); merge_theme!("mouseTopColor", mouse_top_color);
+                merge_theme!("mouseWheelColor", mouse_wheel_color);
+                crate::config::normalize_desk_theme(&mut s.desk_theme);
             }
             if let Some(hm) = args.get("headphoneMode").and_then(|v| v.as_str()) {
                 s.headphone_mode = crate::config::normalize_headphone_mode(hm);

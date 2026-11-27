@@ -84,6 +84,51 @@ pub fn normalize_collar_color(raw: &str) -> String {
     }
 }
 
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct DeskTheme {
+    pub case_color: Option<String>,
+    pub bezel_color: Option<String>,
+    pub plate_color: Option<String>,
+    pub keycap_color: Option<String>,
+    pub mod_key_color: Option<String>,
+    pub accent_key_color: Option<String>,
+    pub legend_color: Option<String>,
+    pub accent_legend_color: Option<String>,
+    pub mouse_body_color: Option<String>,
+    pub mouse_top_color: Option<String>,
+    pub mouse_wheel_color: Option<String>,
+}
+
+fn normalize_desk_theme_color(color: &mut Option<String>) {
+    if let Some(value) = color.take() {
+        let normalized = value.trim().to_ascii_lowercase();
+        if normalized.len() == 7
+            && normalized.starts_with('#')
+            && normalized[1..].bytes().all(|byte| byte.is_ascii_hexdigit())
+        {
+            *color = Some(normalized);
+        } else {
+            *color = None;
+        }
+    }
+}
+
+pub fn normalize_desk_theme(theme: &mut Option<DeskTheme>) {
+    let Some(theme) = theme else { return; };
+    normalize_desk_theme_color(&mut theme.case_color);
+    normalize_desk_theme_color(&mut theme.bezel_color);
+    normalize_desk_theme_color(&mut theme.plate_color);
+    normalize_desk_theme_color(&mut theme.keycap_color);
+    normalize_desk_theme_color(&mut theme.mod_key_color);
+    normalize_desk_theme_color(&mut theme.accent_key_color);
+    normalize_desk_theme_color(&mut theme.legend_color);
+    normalize_desk_theme_color(&mut theme.accent_legend_color);
+    normalize_desk_theme_color(&mut theme.mouse_body_color);
+    normalize_desk_theme_color(&mut theme.mouse_top_color);
+    normalize_desk_theme_color(&mut theme.mouse_wheel_color);
+}
+
 pub fn default_headphone_mode() -> String {
     "off".to_string()
 }
@@ -239,6 +284,8 @@ pub struct AppSettings {
     pub render_mode: String,
     #[serde(default = "default_collar_color")]
     pub collar_color: String,
+    #[serde(default)]
+    pub desk_theme: Option<DeskTheme>,
     #[serde(default = "default_headphone_mode")]
     pub headphone_mode: String,
     #[serde(default = "default_fps_cap")]
@@ -280,6 +327,7 @@ impl Default for AppSettings {
             live_hide_pet: false,
             render_mode: default_render_mode(),
             collar_color: default_collar_color(),
+            desk_theme: None,
             headphone_mode: default_headphone_mode(),
             fps_cap: default_fps_cap(),
             language: default_language(),
@@ -328,6 +376,7 @@ pub fn load_settings() -> AppSettings {
             parsed.render_mode = normalize_render_mode(&parsed.render_mode);
             parsed.live_chroma_color = normalize_live_chroma_color(&parsed.live_chroma_color);
             parsed.collar_color = normalize_collar_color(&parsed.collar_color);
+            normalize_desk_theme(&mut parsed.desk_theme);
             parsed.headphone_mode = normalize_headphone_mode(&parsed.headphone_mode);
             parsed.fps_cap = normalize_fps_cap(parsed.fps_cap);
             parsed.language = normalize_language(&parsed.language);

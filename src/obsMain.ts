@@ -9,6 +9,7 @@ import { AgentCompanionController, type AgentCompanionEvent } from './agentCompa
 import { DEFAULT_BUILTIN_CATS, type CatSkinConfig } from './catSkins';
 import type { KeyboardLayoutId } from './keyboardLayout';
 import type { CollarColorId, KuroCatEngine3D } from './catEngine3d';
+import type { DeskTheme } from './keyboard3d';
 
 type ObsRenderMode = '2d' | '3d';
 type ObsHeadphoneMode = 'auto' | 'on' | 'off';
@@ -38,6 +39,7 @@ interface ObsAppSettings {
   tailKeyIds?: string[];
   renderMode?: ObsRenderMode;
   collarColor?: CollarColorId;
+  deskTheme?: DeskTheme;
   headphoneMode?: ObsHeadphoneMode;
   liveChromaColor?: LiveChromaColor;
 }
@@ -298,6 +300,7 @@ function syncObs3D(
     engine3d.setRenderStyle('3d');
     if (activeCat) engine3d.setCatSkin(activeCat);
     engine3d.setCollar(collar);
+    engine3d.setDeskTheme(currentSettings.deskTheme);
     engine3d.setHeadphones(computeObsHeadphonesOn(activeCat));
     engine3d.setKeyboardConfig(layout, orient);
     engine3d.setTailKeyConfig(tailMode, tailIds);

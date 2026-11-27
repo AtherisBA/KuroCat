@@ -20,6 +20,7 @@ import {
   type KeySpec,
 } from './keyboardLayout';
 import type { CollarColorId, KuroCatEngine3D } from './catEngine3d';
+import type { DeskTheme } from './keyboard3d';
 import {
   applyDomTranslations,
   isMacPlatform,
@@ -60,6 +61,7 @@ interface AppSettings {
   liveHidePet?: boolean;
   renderMode?: DesktopRenderMode;
   collarColor?: CollarColorId;
+  deskTheme?: DeskTheme;
   headphoneMode?: HeadphoneMode;
   fpsCap?: number;
   language?: string;
@@ -361,6 +363,7 @@ function syncEngine3DState(): void {
     engine3d.setCatSkin(activeCat);
   }
   engine3d.setCollar(collar);
+  engine3d.setDeskTheme(settings.deskTheme);
   engine3d.setHeadphones(shouldWearHeadphonesNow());
   engine3d.setGameActive(gameActive);
   engine3d.setKeyboardConfig(kbLayout, kbOrient);

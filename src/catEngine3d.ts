@@ -17,6 +17,7 @@ import {
 } from './furShader3d';
 import {
   KeyboardAndMouse3D,
+  type DeskTheme,
   Spring1D,
   Spring3D,
   TaperTube3D,
@@ -2463,6 +2464,10 @@ export class KuroCatEngine3D {
       this.collarMat.color.set(COLLAR_COLORS[id]);
       this.placeHeadAndCollar();
     }
+  }
+
+  public setDeskTheme(theme: DeskTheme | undefined): void {
+    this.desk.setDeskTheme(theme);
   }
 
   public setHeadphones(active: boolean): void {
