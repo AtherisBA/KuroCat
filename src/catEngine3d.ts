@@ -910,6 +910,23 @@ export class KuroCatEngine3D {
   private thumpLash = 0;
   private lastSlam = -100;
   private curiousUntil = -100;
+  private shockUntil = -100;
+  private grumpyUntil = -100;
+  private starEyesUntil = -100;
+  private shyUntil = -100;
+  private shockAmt = 0;
+  private grumpyAmt = 0;
+  private starEyesAmt = 0;
+  private shyAmt = 0;
+  private grumpySide: -1 | 1 = 1;
+  private grumpyMouthFlat = false;
+  private nextStarFx = -100;
+  private starFxCount = 0;
+  private chinShyTriggered = false;
+  private deleteKeys: number[] = [];
+  private lastLocalExpression: Record<string, number> = { shock: -100, shy: -100 };
+  private boopTimes: number[] = [];
+  private chinHeldAt = -100;
   private idleAct: IdleAct3D | null = null;
   private nextIdleAct = 4.5;
 
@@ -2592,6 +2609,7 @@ export class KuroCatEngine3D {
   }
 
   public triggerCuriousDemo(durSec = 3.6): void {
+    this.clearNewExpressions();
     this.wake('gentle');
     this.wakeAt = -100;
     this.isCross = false;
@@ -2602,6 +2620,7 @@ export class KuroCatEngine3D {
   }
 
   public triggerCrossDemo(): void {
+    this.clearNewExpressions();
     this.wake('gentle');
     this.wakeAt = -100;
     this.curiousUntil = -100;
@@ -2635,6 +2654,7 @@ export class KuroCatEngine3D {
   }
 
   public triggerHappyDemo(durSec = 2.6): void {
+    this.clearNewExpressions();
     this.wake('gentle');
     this.wakeAt = -100;
     this.isCross = false;
@@ -2644,6 +2664,58 @@ export class KuroCatEngine3D {
     this.petUntil = Math.max(this.petUntil, this.elapsed + durSec);
     this.sSquash.kick(0.32);
     this.wakeRendering();
+  }
+
+  private clearNewExpressions(): void {
+    this.shockUntil = this.grumpyUntil = this.starEyesUntil = this.shyUntil = -100;
+  }
+
+  private prepareExpression(durSec: number): void {
+    this.wake('gentle');
+    this.wakeAt = -100;
+    this.isCross = false;
+    this.annoy = 0;
+    this.curiousUntil = -100;
+    this.idleAct = null;
+    this.petting = false;
+    this.chinUntil = -100;
+    this.boopUntil = -100;
+    this.clearNewExpressions();
+    this.wakeRendering();
+    void durSec;
+  }
+
+  public triggerShockDemo(durSec = 1.8): void {
+    if (this.privacyMode) return;
+    this.prepareExpression(durSec);
+    this.shockUntil = this.elapsed + durSec;
+    this.sSquash.kick(-0.82);
+    this.sDeskHop.kick(0.42);
+    this.headMount.updateMatrixWorld(true);
+    const pos = this.tmpFxPos.set(0, 0.56, 0.26).applyMatrix4(this.headMount.matrixWorld).clone();
+    this.spawnFx('bang', pos, new THREE.Vector3(0, 0.3, 0.02), 0.34, 0.65);
+  }
+
+  public triggerGrumpyDemo(durSec = 4.0): void {
+    if (this.privacyMode) return;
+    this.prepareExpression(durSec);
+    this.grumpySide = this.cursorNdc.x >= 0 ? -1 : 1;
+    this.grumpyUntil = this.elapsed + durSec;
+  }
+
+  public triggerStarEyesDemo(durSec = 2.8): void {
+    if (this.privacyMode) return;
+    this.prepareExpression(durSec);
+    this.starEyesUntil = this.elapsed + durSec;
+    this.nextStarFx = this.elapsed + 0.08;
+    this.starFxCount = 0;
+    this.sSquash.kick(0.36);
+  }
+
+  public triggerShyDemo(durSec = 3.0): void {
+    if (this.privacyMode) return;
+    this.prepareExpression(durSec);
+    this.shyUntil = this.elapsed + durSec;
   }
 
   public triggerWakeDemo(): void {
@@ -2810,6 +2882,13 @@ export class KuroCatEngine3D {
     this.sEars.kick(1.8);
     catAudio.playBoopSneeze();
     this.wakeRendering();
+    this.boopTimes = this.boopTimes.filter((at) => this.elapsed - at < 6);
+    this.boopTimes.push(this.elapsed);
+    if (this.boopTimes.length >= 3 && this.elapsed - this.lastLocalExpression.shy >= 15) {
+      this.lastLocalExpression.shy = this.elapsed;
+      this.boopTimes = [];
+      this.triggerShyDemo(3.0);
+    }
   }
 
   public triggerChinScratchDemo(durSec = 2.8): void {
@@ -2934,6 +3013,15 @@ export class KuroCatEngine3D {
         this.wakeRendering();
       }
       return;
+    }
+    if (!repeat && (vk === 0x08 || vk === 0x2e)) {
+      this.deleteKeys = this.deleteKeys.filter((at) => this.elapsed - at < 2);
+      this.deleteKeys.push(this.elapsed);
+      if (this.deleteKeys.length >= 6 && this.elapsed - this.lastLocalExpression.shock >= 20) {
+        this.lastLocalExpression.shock = this.elapsed;
+        this.deleteKeys = [];
+        this.triggerShockDemo(1.8);
+      }
     }
     const k = this.desk.resolveKey(vk);
     if (!k) return;
@@ -3368,6 +3456,24 @@ export class KuroCatEngine3D {
   private update(dt: number): void {
     this.elapsed += dt;
     const t = this.elapsed;
+    if (this.leftMouseDown || this.rightMouseDown) {
+      const rect = this.canvas.getBoundingClientRect();
+      const heldZone = this.hitTestCatZoneAtClientPoint(rect.left + this.lastCursorRelX * rect.width, rect.top + this.lastCursorRelY * rect.height);
+      if (heldZone === 'chin') {
+        if (this.chinHeldAt < 0) this.chinHeldAt = t;
+        if (!this.chinShyTriggered && t - this.chinHeldAt > 2.5 && t - this.lastLocalExpression.shy >= 15) {
+          this.chinShyTriggered = true;
+          this.lastLocalExpression.shy = t;
+          this.triggerShyDemo(3.0);
+        }
+      } else {
+        this.chinHeldAt = -100;
+        this.chinShyTriggered = false;
+      }
+    } else {
+      this.chinHeldAt = -100;
+      this.chinShyTriggered = false;
+    }
 
     // 1) Camera smooth 360° turntable framing (gently faces straight front during Edge-Peek so paws stay flush!)
     const az = (this.sOrbitAz.step(this.orbitAzimuthTarget, dt) * Math.PI) / 180;
@@ -3508,6 +3614,24 @@ export class KuroCatEngine3D {
     const curiousNow =
       !this.asleep && !this.privacyMode && !this.isCross && !scruffWanted && !boopActive && t < this.curiousUntil;
     const curious = clamp(this.sCurious.step(curiousNow ? 1 : 0, dt), 0, 1);
+    const expressionsAllowed = !this.asleep && !this.privacyMode;
+    if (!expressionsAllowed) this.clearNewExpressions();
+    const shockNow = expressionsAllowed && t < this.shockUntil;
+    const grumpyNow = expressionsAllowed && t < this.grumpyUntil;
+    const starEyesNow = expressionsAllowed && t < this.starEyesUntil;
+    const shyNow = expressionsAllowed && t < this.shyUntil;
+    this.shockAmt += ((shockNow ? 1 : 0) - this.shockAmt) * approach(10, dt);
+    this.grumpyAmt += ((grumpyNow ? 1 : 0) - this.grumpyAmt) * approach(7, dt);
+    this.starEyesAmt += ((starEyesNow ? 1 : 0) - this.starEyesAmt) * approach(9, dt);
+    this.shyAmt += ((shyNow ? 1 : 0) - this.shyAmt) * approach(8, dt);
+    if (starEyesNow && t >= this.nextStarFx && this.starFxCount < 5) {
+      this.starFxCount += 1;
+      this.nextStarFx = t + 0.48 + Math.random() * 0.42;
+      this.headMount.updateMatrixWorld(false);
+      const side = Math.random() < 0.5 ? -1 : 1;
+      const pos = this.tmpFxPos.set(side * (0.38 + Math.random() * 0.16), 0.18 + Math.random() * 0.24, 0.28).applyMatrix4(this.headMount.matrixWorld).clone();
+      this.spawnFx('sparkle', pos, new THREE.Vector3(side * 0.10, 0.24, 0.02), 0.16 + Math.random() * 0.08, 0.68);
+    }
 
     // Grumpy annoyance state
     if (!this.privacyMode && !this.asleep && !scruffWanted) {
@@ -3795,6 +3919,10 @@ export class KuroCatEngine3D {
     let targetGazeX = 0;
     let targetGazeY = 0;
 
+    if (this.grumpyAmt > 0.02) {
+      targetGazeX = mix(targetGazeX, this.grumpySide, this.grumpyAmt);
+      targetRoll += Math.sin(t * 2.1) * 0.055 * this.grumpyAmt;
+    }
     if (this.asleep || this.privacyMode) {
       targetPitch = 0.16;
       targetRoll = 0.08;
@@ -3869,6 +3997,8 @@ export class KuroCatEngine3D {
       targetGazeX = mix(targetGazeX, this.crossHuffDir * 0.72, cross * 0.65);
     }
 
+    targetPitch += this.shyAmt * 0.18;
+    targetRoll -= this.shyAmt * 0.10;
     const wakeEl = t - this.wakeAt;
     const wakeShake = wakeEl >= 0 && wakeEl < 0.55 ? Math.sin(wakeEl * 36) * 0.20 * (1 - wakeEl / 0.55) : 0;
 
@@ -3879,6 +4009,17 @@ export class KuroCatEngine3D {
     // Deform one-piece body+head smoothly & sync headMount + optional collar!
     this.deformCatBody();
     this.placeHeadAndCollar();
+    // Rebuild the mouth tube only when the grumpy flat-mouth state toggles (rebuilding every frame is wasteful).
+    const wantFlatMouth = this.grumpyAmt > 0.02;
+    if (wantFlatMouth !== this.grumpyMouthFlat) {
+      this.grumpyMouthFlat = wantFlatMouth;
+      this.updateMouthTube(
+        wantFlatMouth ? 'flat' : this.currentContour.mouthShape,
+        this.currentContour.mouthScale,
+        this.noseBaseY,
+        this.currentContour.mouthOffsetY,
+      );
+    }
 
     // Sync 3D yawn mouth (drops cleanly downward from upper lip strictly below nose!), groom lick tongue & nose scrunch!
     if (this.yawnAmt > 0.04) {
@@ -3946,8 +4087,8 @@ export class KuroCatEngine3D {
       const flick = act && act.kind === 'ear' && act.side === e.s ? earFlick : 0;
       const groomPress = e.s < 0 ? this.groomEarPressL : this.groomEarPressR;
       const airplaneFold = cross * 0.56 + scruff * 0.16 + groomPress * 0.52;
-      e.group.rotation.z = -e.s * (e.tilt + airplaneFold - earState * 0.28 + flick);
-      e.group.rotation.x = -0.06 - cross * 0.14 - this.yawnAmt * 0.16 + curious * 0.10;
+      e.group.rotation.z = -e.s * (e.tilt + airplaneFold - earState * 0.28 + flick + this.shyAmt * 0.14 + this.shockAmt * 0.62);
+      e.group.rotation.x = -0.06 - cross * 0.14 - this.yawnAmt * 0.16 + curious * 0.10 + this.shockAmt * 0.18;
       e.group.position.set(
         e.s * (this.earMountX + cross * 0.06 + scruff * 0.02),
         this.earMountY - cross * 0.045 - groomPress * 0.035,
@@ -3972,13 +4113,13 @@ export class KuroCatEngine3D {
     const groomClose = Math.min(0.85, this.groomAmt * 0.95);
 
     const isSleepOrPrivacy = this.sleepAmt > 0.45 || this.privacyClose > 0.45;
-    const isHappyArc = !isSleepOrPrivacy && (yawnClose > 0.48 || stretchClose > 0.52 || (this.chinAmt > 0.36 && blinkClose < 0.3));
-    const isPetSquint = !isSleepOrPrivacy && !isHappyArc && (this.squintAmt > 0.38 || groomClose > 0.48) && blinkClose < 0.3;
+    const isHappyArc = !isSleepOrPrivacy && this.shockAmt <= 0.08 && (this.shyAmt > 0.08 || yawnClose > 0.48 || stretchClose > 0.52 || (this.chinAmt > 0.36 && blinkClose < 0.3));
+    const isPetSquint = !isSleepOrPrivacy && this.shockAmt <= 0.08 && !isHappyArc && (this.squintAmt > 0.38 || groomClose > 0.48) && blinkClose < 0.3;
     const isBlinkClosed = !isSleepOrPrivacy && !isHappyArc && !isPetSquint && blinkClose > 0.58;
-    const showOpenEye = !isSleepOrPrivacy && !isHappyArc && !isPetSquint && !isBlinkClosed;
+    const showOpenEye = !isSleepOrPrivacy && !isHappyArc && !isPetSquint && (!isBlinkClosed || this.shockAmt > 0.08);
 
     const blushFloor = this.currentContour.blushAlways ? 0.38 : 0;
-    const blushGoal = Math.max(
+    const blushGoal = Math.max(this.shyAmt * 0.95,
       blushFloor,
       this.chinAmt > 0.22 ? 0.58 : petActive ? 0.46 : this.kneadAmt > 0.25 ? 0.36 : 0,
     );
@@ -4001,13 +4142,14 @@ export class KuroCatEngine3D {
     }
 
     const pal = this.currentPalette;
+    const pupilShapeCode = this.currentContour.pupilShape === 'round' ? 1 : this.currentContour.pupilShape === 'slit' ? 2 : this.currentContour.pupilShape === 'dot' ? 3 : this.currentContour.pupilShape === 'star' ? 4 : 0;
     const sparkleBoost = Math.max(curious, scruff * 0.75, this.boopCrossEye * 0.65);
     const shineAmt = pal?.eyeCatchlight ? 1.0 + sparkleBoost * 0.20 : Math.min(1.16, sparkleBoost * 1.25);
 
     for (const e of this.eyes) {
       e.blush.visible = showBlush;
       e.mesh.visible = showOpenEye;
-      e.closedArc.visible = isSleepOrPrivacy || isBlinkClosed;
+      e.closedArc.visible = isSleepOrPrivacy || (isBlinkClosed && this.shockAmt <= 0.08);
       e.happyArc.visible = isHappyArc;
       e.squintSlit.visible = isPetSquint;
 
@@ -4015,11 +4157,11 @@ export class KuroCatEngine3D {
         const lidClose = Math.max(blinkClose * 0.8, dozeClose * 0.86);
         const eScale = this.currentContour.eyeScale;
         const eAspect = this.currentContour.eyeAspect;
-        const irisRx = 0.156 * eScale * (1 + curious * 0.06 + scruff * 0.09);
-        const irisRy = Math.max(0.018, 0.136 * eScale * eAspect * (1 + curious * 0.09 + scruff * 0.13) * (1 - lidClose));
+        const irisRx = 0.156 * eScale * (1 + curious * 0.06 + scruff * 0.09 + this.shockAmt * 0.12);
+        const irisRy = Math.max(0.018, 0.136 * eScale * eAspect * (1 + curious * 0.09 + scruff * 0.13 + this.shockAmt * 0.25) * (1 - lidClose * (1 - this.shockAmt)));
 
         const boopShrink = 1 - this.boopCrossEye * 0.22;
-        const pMul = this.currentContour.pupilScale * eScale;
+        const pMul = this.currentContour.pupilScale * eScale * (1 + this.shockAmt * 0.52 + this.starEyesAmt * 0.12);
         const pShape = this.currentContour.pupilShape;
         let pRx: number;
         let pRy: number;
@@ -4058,7 +4200,7 @@ export class KuroCatEngine3D {
         const maxTx = Math.max(0.020, irisRx - pRx - 0.012);
         const maxTy = Math.max(0.014, irisRy - pRy - 0.008);
         // Cross-eyed convergence on nose boop: left eye (s=-1) pulls +X right, right eye (s=+1) pulls -X left!
-        const gazeXEff = mix(gazeX, -e.s * 0.94, this.boopCrossEye);
+        const gazeXEff = mix(mix(gazeX, this.grumpySide * 0.88, this.grumpyAmt), -e.s * 0.94, this.boopCrossEye);
         const gazeYEff = mix(gazeY, -0.45, this.boopCrossEye);
         const px = clamp(gazeXEff * maxTx, -maxTx, maxTx);
         const py = clamp(gazeYEff * maxTy, -maxTy, maxTy);
@@ -4071,7 +4213,12 @@ export class KuroCatEngine3D {
         e.mat.uniforms.uCross.value = Math.max(cross, this.tailGlanceAmt * 0.42);
         e.mat.uniforms.uCurious.value = Math.max(curious, scruff * 0.55);
         e.mat.uniforms.uShineAmt.value = shineAmt;
+        e.mat.uniforms.uRestSquint.value = this.shockAmt > 0.08 ? 0 : this.grumpyAmt > 0.01 ? Math.max(this.currentContour.eyeSquint, this.grumpyAmt * 0.55) : this.currentContour.eyeSquint;
+        // The shader selects pupil shapes by thresholds, so pick a discrete code (blending would flicker through other shapes).
+        e.mat.uniforms.uPupilShape.value = this.starEyesAmt > 0.5 ? 4 : this.shockAmt > 0.5 ? 1 : pupilShapeCode;
       }
+      e.blush.scale.setScalar(1 + this.shyAmt * 0.4);
+      e.happyArc.visible = this.shyAmt > 0.12 || isHappyArc;
     }
 
     // 8) Graceful 3D KuroCat Tail (sway, sleep curl, stretch high curve, scruff dangle, tail poke recoil, tail key patting, 3-beat grumpy desk-thump)
@@ -4097,7 +4244,7 @@ export class KuroCatEngine3D {
 
     const swayRate = mix(1.0, 2.5, this.excite) * (1 - 0.75 * this.sleepAmt);
     this.tailPhase += dt * swayRate;
-    const tailSway = (1 - 0.7 * this.sleepAmt) * (1 + 0.42 * curious) + (act && act.kind === 'tail' ? 1.35 * actEnv : 0);
+    const tailSway = (1 - 0.7 * this.sleepAmt) * (1 + 0.42 * curious + this.grumpyAmt * (0.18 + Math.abs(Math.sin(t * 2.8)) * 0.82)) + (act && act.kind === 'tail' ? 1.35 * actEnv : 0);
 
     const attached = this.tmpTailAttached;
     const loose = this.tmpTailLoose;

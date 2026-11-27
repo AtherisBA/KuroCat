@@ -8,7 +8,11 @@ export type AgentActionKind =
   | 'curious'
   | 'sleep'
   | 'wake'
-  | 'tail_pat';
+  | 'tail_pat'
+  | 'shock'
+  | 'grumpy'
+  | 'star_eyes'
+  | 'shy';
 
 export interface AgentCompanionEvent {
   kind: 'status' | 'action' | 'bubble';
@@ -32,6 +36,10 @@ export interface AgentCompanionTarget {
   triggerHappyDemo?(duration?: number): void;
   triggerWakeDemo?(): void;
   triggerTailPatDemo?(): void;
+  triggerShockDemo?(duration?: number): void;
+  triggerGrumpyDemo?(duration?: number): void;
+  triggerStarEyesDemo?(duration?: number): void;
+  triggerShyDemo?(duration?: number): void;
 }
 
 // Natural coding keystroke VKs (home-row letters, symbols, space, enter, backspace)
@@ -64,6 +72,7 @@ export class AgentCompanionController {
   private ttlTimer: number | null = null;
   private burstRemaining = 0;
   private lastSoundAt = 0;
+  private statusTimer: number | null = null;
 
   constructor(opts: AgentCompanionOptions) {
     this.bubbleEl = opts.bubbleEl;
@@ -92,6 +101,7 @@ export class AgentCompanionController {
     if (this.privacyPaused) return;
 
     this.clearTtlTimer();
+    this.clearStatusTimer();
     const target = this.getTarget();
     const is3d = this.is3DTarget();
     const ttl = Math.max(1200, Math.min(300_000, ev.ttlMs ?? 6500));
@@ -150,6 +160,7 @@ export class AgentCompanionController {
         target?.triggerCuriousDemo(is3d ? 4.2 : 4200);
         this.showBubble(ev.source, ev.text || '等你确认操作', 'waiting');
         this.scheduleTtlClear(ev.ttlMs ?? 90_000);
+        this.scheduleWaitingGrump();
         if (ev.sound !== false && this.allowSound()) {
           this.playNoticeThrottled('waiting');
         }
@@ -157,7 +168,9 @@ export class AgentCompanionController {
       }
       case 'done': {
         this.stopAutoTyping();
-        if (target?.triggerHappyDemo) {
+        if (target?.triggerStarEyesDemo) {
+          target.triggerStarEyesDemo(is3d ? 2.8 : 2800);
+        } else if (target?.triggerHappyDemo) {
           target.triggerHappyDemo(is3d ? 2.8 : 2800);
         } else {
           target?.triggerCuriousDemo(is3d ? 2.2 : 2200);
@@ -171,7 +184,13 @@ export class AgentCompanionController {
       }
       case 'error': {
         this.stopAutoTyping();
-        target?.triggerCrossDemo();
+        if (target?.triggerShockDemo) {
+          target.triggerShockDemo(is3d ? 1.8 : 1800);
+          this.statusTimer = window.setTimeout(() => {
+            this.statusTimer = null;
+            if (this.activeStatus === 'error') this.getTarget()?.triggerCrossDemo();
+          }, 1900);
+        } else target?.triggerCrossDemo();
         this.showBubble(ev.source, ev.text || '任务出错了', 'error');
         this.scheduleTtlClear(ev.ttlMs ?? 8_500);
         if (ev.sound !== false && this.allowSound()) {
@@ -231,7 +250,41 @@ export class AgentCompanionController {
           window.setTimeout(() => target.onKeyUp(0x0d), 140);
         }
         break;
+      case 'shock':
+        if (target.triggerShockDemo) target.triggerShockDemo(is3d ? 1.8 : 1800);
+        else target.triggerCrossDemo();
+        break;
+      case 'grumpy':
+        if (target.triggerGrumpyDemo) target.triggerGrumpyDemo(is3d ? 4 : 4000);
+        else target.triggerCrossDemo();
+        break;
+      case 'star_eyes':
+        if (target.triggerStarEyesDemo) target.triggerStarEyesDemo(is3d ? 2.8 : 2800);
+        else if (target.triggerHappyDemo) target.triggerHappyDemo(is3d ? 2.8 : 2800);
+        else target.triggerCuriousDemo(is3d ? 2.4 : 2400);
+        break;
+      case 'shy':
+        if (target.triggerShyDemo) target.triggerShyDemo(is3d ? 3 : 3000);
+        else if (target.triggerHappyDemo) target.triggerHappyDemo(is3d ? 2.8 : 2800);
+        else target.triggerCuriousDemo(is3d ? 2.4 : 2400);
+        break;
     }
+  }
+
+  private clearStatusTimer(): void {
+    if (this.statusTimer !== null) window.clearTimeout(this.statusTimer);
+    this.statusTimer = null;
+  }
+
+  private scheduleWaitingGrump(): void {
+    this.statusTimer = window.setTimeout(() => {
+      this.statusTimer = null;
+      if (this.activeStatus !== 'waiting' || this.privacyPaused) return;
+      const target = this.getTarget();
+      if (target?.triggerGrumpyDemo) target.triggerGrumpyDemo(this.is3DTarget() ? 4 : 4000);
+      else target?.triggerCrossDemo();
+      this.scheduleWaitingGrump();
+    }, 45_000);
   }
 
   private playNoticeThrottled(kind: 'done' | 'waiting' | 'error'): void {

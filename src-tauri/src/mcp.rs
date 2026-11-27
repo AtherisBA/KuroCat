@@ -24,7 +24,7 @@ pub struct AgentCompanionEvent {
     /// "working" | "thinking" | "waiting" | "done" | "error" | "idle"
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub status: Option<String>,
-    /// "happy" | "pet" | "angry" | "curious" | "sleep" | "wake" | "tail_pat"
+    /// "happy" | "pet" | "angry" | "curious" | "sleep" | "wake" | "tail_pat" | "shock" | "grumpy" | "star_eyes" | "shy"
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub action: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -88,7 +88,11 @@ fn normalize_action(raw: &str) -> Option<&'static str> {
     match raw.trim().to_ascii_lowercase().as_str() {
         "happy" | "celebrate" | "cheer" | "smile" => Some("happy"),
         "pet" | "purr" | "pat" => Some("pet"),
-        "angry" | "cross" | "mad" | "huff" | "grumpy" => Some("angry"),
+        "angry" | "cross" | "mad" | "huff" => Some("angry"),
+        "shock" | "surprised" | "shocked" | "wow" => Some("shock"),
+        "grumpy" | "side_eye" | "sideeye" | "annoyed" => Some("grumpy"),
+        "star_eyes" | "star" | "stars" | "starry" | "excited" => Some("star_eyes"),
+        "shy" | "blush" | "embarrassed" => Some("shy"),
         "curious" | "alert" | "look" => Some("curious"),
         "sleep" | "nap" | "zzz" => Some("sleep"),
         "wake" | "wakeup" => Some("wake"),
@@ -826,7 +830,7 @@ fn tool_definitions() -> Value {
                 "properties": {
                     "action": {
                         "type": "string",
-                        "enum": ["happy", "pet", "angry", "curious", "sleep", "wake", "tail_pat"],
+                        "enum": ["happy", "pet", "angry", "curious", "sleep", "wake", "tail_pat", "shock", "grumpy", "star_eyes", "shy"],
                         "description": "Expression or animation to play immediately."
                     },
                     "text": { "type": "string", "description": "Optional floating bubble message to show with the action." },
@@ -1134,7 +1138,7 @@ fn execute_tool(
                 Some("MCP")
             };
             let Some(ev) = parse_hook_payload(args, default_src, None, None) else {
-                return err_text("Invalid 'action'. Expected one of: happy, pet, angry, curious, sleep, wake, tail_pat.");
+                return err_text("Invalid 'action'. Expected one of: happy, pet, angry, curious, sleep, wake, tail_pat, shock, grumpy, star_eyes, shy.");
             };
             on_agent_event(ev.clone());
             ok_text(json!({

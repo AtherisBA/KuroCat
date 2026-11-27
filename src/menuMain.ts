@@ -1,6 +1,6 @@
 import './style.css';
 import { invoke } from '@tauri-apps/api/core';
-import { listen } from '@tauri-apps/api/event';
+import { emit, listen } from '@tauri-apps/api/event';
 import { DEFAULT_TAIL_KEY_IDS, type KeyboardOrientation, type TailKeyMode } from './catEngine';
 import { DEFAULT_BUILTIN_CATS, type CatSkinConfig } from './catSkins';
 import type { KeyboardLayoutId } from './keyboardLayout';
@@ -635,9 +635,15 @@ async function bootstrap(): Promise<void> {
     }
 
     const target = (e.target as HTMLElement).closest<HTMLElement>(
-      '[data-action], [data-breed], [data-rendermode], [data-collar], [data-desktheme], [data-headphonemode], [data-kblayout], [data-kborient], [data-tailmode], [data-fpscap], [data-livechroma]',
+      '[data-action], [data-expression], [data-breed], [data-rendermode], [data-collar], [data-desktheme], [data-headphonemode], [data-kblayout], [data-kborient], [data-tailmode], [data-fpscap], [data-livechroma]',
     );
     if (!target) return;
+
+    const expression = (target as HTMLElement).dataset.expression;
+    if (expression === 'shock' || expression === 'grumpy' || expression === 'star_eyes' || expression === 'shy') {
+      void emit('kuro-agent-event', { kind: 'action', action: expression, source: 'Menu' });
+      return;
+    }
 
     void initReadyPromise.then(() => {
       const liveChromaAttr = target.dataset.livechroma;

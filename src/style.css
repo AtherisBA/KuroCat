@@ -1402,6 +1402,11 @@ html.win7-ulw-mode .floating-side-menu.scheme-a-menu {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
+.expression-control .seg-btn {
+  padding-inline: 4px;
+  font-size: 11px;
+}
+
 .seg-btn {
   border: none;
   border-radius: 5px;
