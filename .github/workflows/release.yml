@@ -6,6 +6,10 @@ on:
       - 'v*'
   workflow_dispatch:
     inputs:
+      windows_only:
+        description: 'Only build the Windows x64 installer (default for this fork)'
+        type: boolean
+        default: true
       linux_only:
         description: 'Only build Linux (x86_64 + ARM64) packages'
         type: boolean
@@ -76,7 +80,7 @@ jobs:
             KuroCat-*-x64-setup.exe
 
   build-macos:
-    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.linux_only) }}
+    if: ${{ !(github.event_name == 'workflow_dispatch' && (inputs.linux_only || inputs.windows_only)) }}
     runs-on: macos-latest
     steps:
       - name: Checkout repository
@@ -158,7 +162,7 @@ jobs:
             KuroCat-*-macos-universal.app.tar.gz
 
   build-linux:
-    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.macos_only) }}
+    if: ${{ !(github.event_name == 'workflow_dispatch' && (inputs.macos_only || inputs.windows_only)) }}
     strategy:
       fail-fast: false
       matrix:
