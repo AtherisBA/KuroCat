@@ -679,7 +679,7 @@ async function bootstrap(): Promise<void> {
       const deskThemeAttr = target.dataset.desktheme;
       if (deskThemeAttr === 'classic') { void applySettingsPatch({ deskTheme: undefined }); return; }
       if (deskThemeAttr === 'sakura') {
-        void applySettingsPatch({ deskTheme: { caseColor: '#f6c9d8', bezelColor: '#fbdbe6', plateColor: '#eab4c8', keycapColor: '#ffe4ee', modKeyColor: '#fbd0df', accentKeyColor: '#ff8fb8', legendColor: '#b0577a', accentLegendColor: '#ffffff', mouseBodyColor: '#f5f5f3', mouseTopColor: '#1e1f22', mouseWheelColor: '#2a2b2f' } }); return;
+        void applySettingsPatch({ deskTheme: { caseColor: '#f6c9d8', bezelColor: '#fbdbe6', plateColor: '#eab4c8', keycapColor: '#ffe4ee', modKeyColor: '#fbd0df', accentKeyColor: '#ff8fb8', legendColor: '#b0577a', accentLegendColor: '#ffffff', mouseBodyColor: '#f7b6cc', mouseTopColor: '#ffe0eb', mouseWheelColor: '#d9648f', bubbleColor: '#ffe4ee', bubbleBorderColor: '#d9648f', bubbleTextColor: '#b0577a' } }); return;
       }
       if (deskThemeAttr === 'snow') {
         void applySettingsPatch({ deskTheme: { caseColor: '#f2f2f0', bezelColor: '#e4e4e0', plateColor: '#d8d8d4', keycapColor: '#ffffff', modKeyColor: '#eeeeea', accentKeyColor: '#9ec9ff', legendColor: '#3a3d46' } }); return;

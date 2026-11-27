@@ -764,8 +764,11 @@ fn tool_definitions() -> Value {
                         "accentLegendColor": { "type": "string", "description": "hex #rrggbb" },
                         "mouseBodyColor": { "type": "string", "description": "hex #rrggbb" },
                         "mouseTopColor": { "type": "string", "description": "hex #rrggbb" },
-                        "mouseWheelColor": { "type": "string", "description": "hex #rrggbb" }
-                    }, "description": "Optional keyboard and mouse colors." },
+                        "mouseWheelColor": { "type": "string", "description": "hex #rrggbb" },
+                        "bubbleColor": { "type": "string", "description": "hex #rrggbb — fill of the key popup bubble shown when typing" },
+                        "bubbleBorderColor": { "type": "string", "description": "hex #rrggbb — outline of the key popup bubble" },
+                        "bubbleTextColor": { "type": "string", "description": "hex #rrggbb — text inside the key popup bubble" }
+                    }, "description": "Optional keyboard, mouse and key-popup bubble colors (3D mode). Merged field by field; \"\" resets a field to default." },
                     "headphoneMode": { "type": "string", "enum": ["auto", "on", "off"], "description": "Gaming headset mode." },
                     "scale": { "type": "number", "minimum": 0.2, "maximum": 1.5 },
                     "opacity": { "type": "number", "minimum": 0.2, "maximum": 1.0, "description": "Desktop pet overall opacity from 0.2 (20%) to 1.0 (100%, default)." },
@@ -1027,6 +1030,8 @@ fn execute_tool(
                 merge_theme!("legendColor", legend_color); merge_theme!("accentLegendColor", accent_legend_color);
                 merge_theme!("mouseBodyColor", mouse_body_color); merge_theme!("mouseTopColor", mouse_top_color);
                 merge_theme!("mouseWheelColor", mouse_wheel_color);
+                merge_theme!("bubbleColor", bubble_color); merge_theme!("bubbleBorderColor", bubble_border_color);
+                merge_theme!("bubbleTextColor", bubble_text_color);
                 crate::config::normalize_desk_theme(&mut s.desk_theme);
             }
             if let Some(hm) = args.get("headphoneMode").and_then(|v| v.as_str()) {

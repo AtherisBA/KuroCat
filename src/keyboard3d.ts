@@ -11,6 +11,7 @@ export interface DeskTheme {
   caseColor?: string; bezelColor?: string; plateColor?: string; keycapColor?: string;
   modKeyColor?: string; accentKeyColor?: string; legendColor?: string; accentLegendColor?: string;
   mouseBodyColor?: string; mouseTopColor?: string; mouseWheelColor?: string;
+  bubbleColor?: string; bubbleBorderColor?: string; bubbleTextColor?: string;
 }
 
 export const DEFAULT_DESK_THEME: Required<DeskTheme> = {
@@ -18,7 +19,18 @@ export const DEFAULT_DESK_THEME: Required<DeskTheme> = {
   keycapColor: '#f9f8f3', modKeyColor: '#e6e4db', accentKeyColor: '#f59b2e',
   legendColor: '#2b2d34', accentLegendColor: '#ffffff', mouseBodyColor: '#cbc8be',
   mouseTopColor: '#f7f7f2', mouseWheelColor: '#555966',
+  bubbleColor: '#fbfaf3', bubbleBorderColor: '#24262e', bubbleTextColor: '#181a20',
 };
+
+/** Resolves a partial desk theme into a full one, falling back to defaults for missing/invalid hex values. */
+export function resolveDeskTheme(theme: DeskTheme | undefined): Required<DeskTheme> {
+  const next: Required<DeskTheme> = { ...DEFAULT_DESK_THEME };
+  for (const key of Object.keys(next) as Array<keyof DeskTheme>) {
+    const value = theme?.[key];
+    if (value && /^#[0-9a-fA-F]{6}$/.test(value)) next[key] = value.toLowerCase();
+  }
+  return next;
+}
 
 function darker(hex: string): string { return `#${new THREE.Color(hex).multiplyScalar(0.85).getHexString()}`; }
 
@@ -819,10 +831,10 @@ export class KeyboardAndMouse3D {
   }
 
   public setDeskTheme(theme: DeskTheme | undefined): void {
-    const valid = (value: string | undefined, fallback: string) => value && /^#[0-9a-fA-F]{6}$/.test(value) ? value.toLowerCase() : fallback;
-    const next: Required<DeskTheme> = { ...DEFAULT_DESK_THEME };
-    for (const key of Object.keys(next) as Array<keyof DeskTheme>) next[key] = valid(theme?.[key], DEFAULT_DESK_THEME[key]);
-    if (Object.keys(next).every((key) => next[key as keyof DeskTheme] === this.deskTheme[key as keyof DeskTheme])) return;
+    const next = resolveDeskTheme(theme);
+    // Bubble colors are rendered by the engine's popup sprites, not the board; ignore them here to avoid needless rebuilds.
+    const boardKeys = (Object.keys(next) as Array<keyof DeskTheme>).filter((key) => !key.startsWith('bubble'));
+    if (boardKeys.every((key) => next[key] === this.deskTheme[key])) return;
     this.deskTheme = next;
     this.sideColorBase.set(next.keycapColor === DEFAULT_DESK_THEME.keycapColor ? '#dad7cd' : darker(next.keycapColor));
     this.sideColorMod.set(next.modKeyColor === DEFAULT_DESK_THEME.modKeyColor ? '#c4c0b4' : darker(next.modKeyColor));

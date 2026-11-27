@@ -18,6 +18,7 @@ import {
 import {
   KeyboardAndMouse3D,
   type DeskTheme,
+  resolveDeskTheme,
   Spring1D,
   Spring3D,
   TaperTube3D,
@@ -172,8 +173,11 @@ function disposeSpriteTexCache(): void {
   spriteTexCache.clear();
 }
 
+/** Key-popup bubble colors; updated from the desk theme via KuroCatEngine3D.setDeskTheme. */
+const popupColors = { fill: '#fbfaf3', border: '#24262e', text: '#181a20' };
+
 function getPopupTexture(text: string): { tex: THREE.CanvasTexture; aspect: number } {
-  const key = `pop:${text}`;
+  const key = `pop:${popupColors.fill}${popupColors.border}${popupColors.text}:${text}`;
   const hit = spriteTexCache.get(key);
   if (hit) return hit;
 
@@ -198,8 +202,8 @@ function getPopupTexture(text: string): { tex: THREE.CanvasTexture; aspect: numb
   c.height = h;
   const g = c.getContext('2d')!;
   const r = 24;
-  g.fillStyle = '#fbfaf3';
-  g.strokeStyle = '#24262e';
+  g.fillStyle = popupColors.fill;
+  g.strokeStyle = popupColors.border;
   g.lineWidth = 6;
   g.beginPath();
   g.moveTo(r + 4, 5);
@@ -215,7 +219,7 @@ function getPopupTexture(text: string): { tex: THREE.CanvasTexture; aspect: numb
   g.fill();
   g.stroke();
 
-  g.fillStyle = '#181a20';
+  g.fillStyle = popupColors.text;
   g.font = font;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
@@ -2467,6 +2471,10 @@ export class KuroCatEngine3D {
   }
 
   public setDeskTheme(theme: DeskTheme | undefined): void {
+    const resolved = resolveDeskTheme(theme);
+    popupColors.fill = resolved.bubbleColor;
+    popupColors.border = resolved.bubbleBorderColor;
+    popupColors.text = resolved.bubbleTextColor;
     this.desk.setDeskTheme(theme);
   }
 

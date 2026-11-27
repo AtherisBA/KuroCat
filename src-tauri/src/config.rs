@@ -98,6 +98,9 @@ pub struct DeskTheme {
     pub mouse_body_color: Option<String>,
     pub mouse_top_color: Option<String>,
     pub mouse_wheel_color: Option<String>,
+    pub bubble_color: Option<String>,
+    pub bubble_border_color: Option<String>,
+    pub bubble_text_color: Option<String>,
 }
 
 fn normalize_desk_theme_color(color: &mut Option<String>) {
@@ -127,6 +130,9 @@ pub fn normalize_desk_theme(theme: &mut Option<DeskTheme>) {
     normalize_desk_theme_color(&mut theme.mouse_body_color);
     normalize_desk_theme_color(&mut theme.mouse_top_color);
     normalize_desk_theme_color(&mut theme.mouse_wheel_color);
+    normalize_desk_theme_color(&mut theme.bubble_color);
+    normalize_desk_theme_color(&mut theme.bubble_border_color);
+    normalize_desk_theme_color(&mut theme.bubble_text_color);
 }
 
 pub fn default_headphone_mode() -> String {
